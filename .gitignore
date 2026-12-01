@@ -1,0 +1,6 @@
+.env
+.env.*
+credentials.conf
+*.key
+__pycache__/
+.vpn-base/

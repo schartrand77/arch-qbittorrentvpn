@@ -1,34 +1,51 @@
-name: workflow-docker-manual
-
+name: Experimental qBittorrentVPN image
 on:
   workflow_dispatch:
     inputs:
-      tags:
-        description: 'Enter tag name for test/dev image'
-        default: 'test'
+      publish:
+        description: Publish the tested image to GHCR as dev (never latest)
         required: true
-
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: qbit-dev-publish
+  cancel-in-progress: false
 jobs:
-  call-reusable-workflow:
-    strategy:
-      matrix:
-        include:
-          - branch: master
-            tag_suffix: ""
-            platforms: linux/amd64,linux/arm64
-    uses: binhex/templates/.github/workflows/workflow-docker-manual.yml@main
-    with:
-      tags: ${{ github.event.inputs.tags }}
-      platforms: linux/amd64,linux/arm64
-      checkout_ref: ${{ matrix.branch }}
-    secrets:
-      CR_PAT: ${{ secrets.CR_PAT }}
-      DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
-      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-      EMAIL_ADDRESS: ${{ secrets.EMAIL_ADDRESS }}
-      EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-      IMMORTALITY_PAT: ${{ secrets.IMMORTALITY_PAT }}
-      QUAY_TOKEN: ${{ secrets.QUAY_TOKEN }}
-      QUAY_USERNAME: ${{ secrets.QUAY_USERNAME }}
-      TDB_PAT: ${{ secrets.TDB_PAT }}
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - id: vpn
+        run: echo "ref=$(cat build/vpn-base.ref)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: schartrand77/arch-int-vpn
+          ref: ${{ steps.vpn.outputs.ref }}
+          path: .vpn-base
+      - name: Build from locked VPN source
+        run: |
+          docker build -t maintenance/arch-int-vpn:dev .vpn-base
+          docker build --build-arg BASE_IMAGE=maintenance/arch-int-vpn:dev --build-arg RELEASETAG=dev-${{ github.sha }} -t maintenance/arch-qbittorrentvpn:dev .
+      - run: bash .vpn-base/tests/endpoint-resolution.sh
+      - run: bash .vpn-base/tests/image-smoke.sh
+      - run: bash tests/image-smoke.sh
+      - run: bash tests/vpn-failure.sh
+      - uses: docker/login-action@v3
+        if: inputs.publish
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish development tags after checks pass
+        if: inputs.publish
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          docker tag maintenance/arch-qbittorrentvpn:dev "$IMAGE:dev"
+          docker tag maintenance/arch-qbittorrentvpn:dev "$IMAGE:sha-${GITHUB_SHA}"
+          docker push "$IMAGE:sha-${GITHUB_SHA}"
+          docker push "$IMAGE:dev"
