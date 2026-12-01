@@ -1,3 +1,14 @@
+# qBittorrentVPN maintenance fork
+
+Experimental continuation under `schartrand77`, based on Binhex's GPL-3.0 work.
+Initial validation target: Unraid/linux-amd64, PIA over OpenVPN.
+See [MAINTENANCE.md](MAINTENANCE.md) for builds, tests and release limitations.
+Do not replace production containers until the VPN integration gates pass.
+
+---
+
+## Original upstream documentation
+
 # Application
 
 <!-- markdownlint-disable MD033 -->

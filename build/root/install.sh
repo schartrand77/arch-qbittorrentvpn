@@ -33,17 +33,15 @@ fi
 # write APPNAME and RELEASETAG to file to record the app name and release tag used to build the image
 echo -e "export APPNAME=${APPNAME}\nexport IMAGE_RELEASE_TAG=${RELEASETAG}\n" >> '/etc/image-build-info'
 
-# ensure we have the latest builds scripts
-refresh.sh
 
 # pacman packages
 ####
 
-# call pacman db and package updater script
-source upd.sh
+# Upgrade the complete Arch system; never do a partial package upgrade.
+pacman -Syu --noconfirm
 
 # define pacman packages
-pacman_packages="qbittorrent-nox python geoip"
+pacman_packages="qbittorrent-nox python"
 
 # install compiled packages using pacman
 if [[ -n "${pacman_packages}" ]]; then
@@ -134,5 +132,6 @@ sed -i '/# ENVVARS_PLACEHOLDER/{
 }' /usr/bin/init.sh
 rm /tmp/envvars_heredoc
 
-# cleanup
-cleanup.sh
+# Record package versions for this build.
+pacman -Q > /usr/share/maintenance/packages.txt
+rm -rf /var/cache/pacman/pkg/*

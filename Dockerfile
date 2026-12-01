@@ -1,12 +1,13 @@
-FROM ghcr.io/binhex/arch-int-vpn:latest
-LABEL org.opencontainers.image.authors="binhex"
-LABEL org.opencontainers.image.source="https://github.com/binhex/arch-qbittorrentvpn"
+ARG BASE_IMAGE=ghcr.io/schartrand77/arch-int-vpn:dev
+FROM ${BASE_IMAGE}
+LABEL org.opencontainers.image.authors="schartrand77; original work by binhex"
+LABEL org.opencontainers.image.source="https://github.com/schartrand77/arch-qbittorrentvpn"
 
 # app name from buildx arg
-ARG APPNAME
+ARG APPNAME=qbittorrentvpn
 
 # release tag name from buildx arg
-ARG RELEASETAG
+ARG RELEASETAG=dev
 
 # arch from buildx --platform, e.g. amd64
 ARG TARGETARCH
@@ -31,10 +32,13 @@ ADD config/nobody/ /home/nobody/
 
 # make executable and run bash scripts to install app
 RUN chmod +x /root/*.sh /home/nobody/*.sh && \
-	/bin/bash /root/install.sh "${APPNAME}" "${RELEASETAG}" "${TARGETARCH}" "${TARGETARCH}"
+	/bin/bash /root/install.sh "${APPNAME}" "${RELEASETAG}" "${TARGETARCH}"
 
 # set permissions
 #################
 
 # run script to set uid, gid and permissions
 CMD ["/bin/bash", "init.sh"]
+COPY tests/healthcheck.sh /usr/local/bin/maintenance-healthcheck.sh
+RUN chmod +x /usr/local/bin/maintenance-healthcheck.sh
+HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 CMD ["/usr/local/bin/maintenance-healthcheck.sh"]

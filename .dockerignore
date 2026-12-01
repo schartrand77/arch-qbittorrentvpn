@@ -1,0 +1,6 @@
+.git
+.github
+.vpn-base
+*.log
+.env*
+__pycache__
